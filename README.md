@@ -115,6 +115,34 @@ plugin:hyprmosaic:blur_fill = false
 
 Images are fitted whole. Swipes follow Hyprland's `gestures:workspace_swipe_distance`, `workspace_swipe_invert`, `workspace_swipe_cancel_ratio` and `workspace_swipe_min_speed_to_force`.
 
+## Tips
+
+### See-through windows on other workspaces
+
+To make windows on the workspaces you're swiping towards translucent, while the workspace you're on stays solid, add this to `hyprland.lua` (Lua config only):
+
+```lua
+local hidden_workspace_opacity = "0.6"
+local function refresh_workspace_opacity()
+    local visible = {}
+    for _, m in ipairs(hl.get_monitors()) do
+        if m.active_workspace then visible[m.active_workspace.id] = true end
+        if m.active_special_workspace then visible[m.active_special_workspace.id] = true end
+    end
+    for _, w in ipairs(hl.get_windows()) do
+        local value = w.workspace and visible[w.workspace.id] and "1.0" or hidden_workspace_opacity
+        -- Unfocused and fullscreen windows use their own opacity, so set all three.
+        for _, prop in ipairs({ "opacity", "opacity_inactive", "opacity_fullscreen" }) do
+            hl.dispatch(hl.dsp.window.set_prop({ prop = prop, value = value, window = w }))
+        end
+    end
+end
+for _, event in ipairs({ "workspace.active", "workspace.special_active", "monitor.focused",
+                         "window.open", "window.move_to_workspace", "config.reloaded" }) do
+    hl.on(event, refresh_workspace_opacity)
+end
+```
+
 ## Limitations
 
 - Animated wallpapers (GIF, video) aren't supported.

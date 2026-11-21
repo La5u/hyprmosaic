@@ -41,7 +41,7 @@ namespace {
 static HANDLE PHANDLE = nullptr;
 static Hyprutils::Signal::CHyprSignalListener beginListener, updateListener, endListener, renderListener, tickListener, reloadListener;
 static SP<Config::Values::CBoolValue> blurFill, wrapCfg, specialSwipeCfg, freeSwipeCfg, quietLibinputCfg;
-static SP<Config::Values::CIntValue> columnsCfg, rowsCfg, fingersCfg;
+static SP<Config::Values::CIntValue> columnsCfg, rowsCfg, gridsCfg, fingersCfg;
 
 // A workspace's number, or 0 for special workspaces.
 static int numberedID(const PHLWORKSPACE& ws) {
@@ -58,6 +58,7 @@ static bool cfgQuietLibinput() { return quietLibinputCfg && quietLibinputCfg->va
 static bool cfgWrap() { return wrapCfg && wrapCfg->value(); }
 static int cfgColumns() { return columnsCfg ? std::clamp<int>(columnsCfg->value(), 1, 10) : 3; }
 static int cfgRows() { return rowsCfg ? std::clamp<int>(rowsCfg->value(), 1, 10) : 3; }
+static int cfgGrids() { return gridsCfg ? std::clamp<int>(gridsCfg->value(), 1, 10) : 1; }
 static int cfgFingers() { return fingersCfg ? fingersCfg->value() : 3; }
 
 // Aquamarine asks libinput for debug messages and logs them all, whatever debug:disable_logs says.
@@ -80,6 +81,8 @@ struct GridSwipe {
     bool freeAxes = false;  // both axes at once, reaching diagonal neighbours
     bool vertical = false;  // the locked axis when not free
     int columns = 3, rows = 3; // grid size, fixed for the duration of a swipe
+    int grids = 1;             // grid g (0-based) holds workspaces 10*g+1 .. 10*g+columns*rows
+    int base = 0;              // the start's grid offset (10*g); swipes stay inside that grid
     bool wrap = false;          // swiping past an edge lands on the opposite one
     Vector2D total{};
     Vector2D delta{};
@@ -98,11 +101,18 @@ struct GridSwipe {
 
     static int sign(double v) { return (v > 0) - (v < 0); }
 
-    // Workspaces 1..columns*rows, laid out row by row.
-    bool valid(int id) const { return id >= 1 && id <= columns * rows; }
+    // Grid index of a workspace, or -1 outside every grid. Extra grids need columns*rows <= 9.
+    int gridOf(int id) const {
+        if (id < 1) return -1;
+        const int g = (id - 1) / 10, cell = id - 10 * g;
+        if (g >= (columns * rows <= 9 ? grids : 1) || cell > columns * rows) return -1;
+        return g;
+    }
+    // Workspaces base+1..base+columns*rows, laid out row by row.
+    bool valid(int id) const { return gridOf(id) >= 0 && id - base >= 1 && id - base <= columns * rows; }
     // Workspace `x` columns and `y` rows from the start, or 0 past an edge unless wrapping.
     int cellID(int x, int y) const {
-        const int id = numberedID(start) - 1;
+        const int id = numberedID(start) - base - 1;
         int col = id % columns + x, row = id / columns + y;
         if (col < 0 || col >= columns) {
             if (!wrap) return 0;
@@ -112,7 +122,7 @@ struct GridSwipe {
             if (!wrap) return 0;
             row = (row + rows) % rows;
         }
-        return row * columns + col + 1;
+        return base + row * columns + col + 1;
     }
     PHLWORKSPACE get(int id) const {
         return valid(id) ? State::workspaceState()->query().numbered(Workspace::SWorkspaceNumberedID(id)).run() : nullptr;
@@ -153,6 +163,7 @@ struct GridSwipe {
         tracking = true;
         columns = cfgColumns();
         rows = cfgRows();
+        grids = cfgGrids();
         wrap = cfgWrap();
         freeAxes = cfgFreeSwipe();
         active = false;
@@ -162,6 +173,7 @@ struct GridSwipe {
         speedPoints = 0;
         shown.clear();
         start = focused->m_activeWorkspace;
+        base = std::max(0, gridOf(numberedID(start))) * 10;
         monitor = focused;
         special = cfgSpecialSwipe() ? focused->m_activeSpecialWorkspace : nullptr;
         if (special) {
@@ -455,22 +467,19 @@ APICALL EXPORT std::string PLUGIN_API_VERSION() { return HYPRLAND_API_VERSION; }
 
 APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     PHANDLE = handle;
-    blurFill = makeShared<Config::Values::CBoolValue>("plugin:hyprmosaic:blur_fill", "Fill around wallpapers with a blurred copy instead of misc:background_color", true);
-    if (!HyprlandAPI::addConfigValueV2(PHANDLE, blurFill)) blurFill.reset();
-    columnsCfg = makeShared<Config::Values::CIntValue>("plugin:hyprmosaic:columns", "Grid columns (workspaces 1..columns*rows, row by row)", 3, Config::Values::SIntValueOptions{.min = 1, .max = 10});
-    if (!HyprlandAPI::addConfigValueV2(PHANDLE, columnsCfg)) columnsCfg.reset();
-    rowsCfg = makeShared<Config::Values::CIntValue>("plugin:hyprmosaic:rows", "Grid rows; 1 for a single row of workspaces", 3, Config::Values::SIntValueOptions{.min = 1, .max = 10});
-    if (!HyprlandAPI::addConfigValueV2(PHANDLE, rowsCfg)) rowsCfg.reset();
-    fingersCfg = makeShared<Config::Values::CIntValue>("plugin:hyprmosaic:fingers", "Fingers for grid swipes; 0 disables them (wallpapers only)", 3, Config::Values::SIntValueOptions{.min = 0, .max = 5});
-    if (!HyprlandAPI::addConfigValueV2(PHANDLE, fingersCfg)) fingersCfg.reset();
-    wrapCfg = makeShared<Config::Values::CBoolValue>("plugin:hyprmosaic:wrap", "Swiping past a grid edge wraps around to the opposite edge", false);
-    if (!HyprlandAPI::addConfigValueV2(PHANDLE, wrapCfg)) wrapCfg.reset();
-    specialSwipeCfg = makeShared<Config::Values::CBoolValue>("plugin:hyprmosaic:special_swipe", "Grid swipes slide an open special workspace out and close it", false);
-    if (!HyprlandAPI::addConfigValueV2(PHANDLE, specialSwipeCfg)) specialSwipeCfg.reset();
-    freeSwipeCfg = makeShared<Config::Values::CBoolValue>("plugin:hyprmosaic:free_swipe", "Grid swipes move along both axes at once, reaching diagonal workspaces", false);
-    if (!HyprlandAPI::addConfigValueV2(PHANDLE, freeSwipeCfg)) freeSwipeCfg.reset();
-    quietLibinputCfg = makeShared<Config::Values::CBoolValue>("plugin:hyprmosaic:quiet_libinput", "Only log libinput errors, not its per-event debug messages", false);
-    if (!HyprlandAPI::addConfigValueV2(PHANDLE, quietLibinputCfg)) quietLibinputCfg.reset();
+    const auto addConfig = []<typename T>(SP<T>& value, auto&&... args) {
+        value = makeShared<T>(std::forward<decltype(args)>(args)...);
+        if (!HyprlandAPI::addConfigValueV2(PHANDLE, value)) value.reset();
+    };
+    addConfig(blurFill, "plugin:hyprmosaic:blur_fill", "Fill around wallpapers with a blurred copy instead of misc:background_color", true);
+    addConfig(columnsCfg, "plugin:hyprmosaic:columns", "Grid columns (workspaces 1..columns*rows, row by row)", 3, Config::Values::SIntValueOptions{.min = 1, .max = 10});
+    addConfig(rowsCfg, "plugin:hyprmosaic:rows", "Grid rows; 1 for a single row of workspaces", 3, Config::Values::SIntValueOptions{.min = 1, .max = 10});
+    addConfig(gridsCfg, "plugin:hyprmosaic:grids", "Number of grids: grid g holds workspaces 10*g+1.. (needs columns*rows <= 9 for more than one)", 1, Config::Values::SIntValueOptions{.min = 1, .max = 10});
+    addConfig(fingersCfg, "plugin:hyprmosaic:fingers", "Fingers for grid swipes; 0 disables them (wallpapers only)", 3, Config::Values::SIntValueOptions{.min = 0, .max = 5});
+    addConfig(wrapCfg, "plugin:hyprmosaic:wrap", "Swiping past a grid edge wraps around to the opposite edge", false);
+    addConfig(specialSwipeCfg, "plugin:hyprmosaic:special_swipe", "Grid swipes slide an open special workspace out and close it", false);
+    addConfig(freeSwipeCfg, "plugin:hyprmosaic:free_swipe", "Grid swipes move along both axes at once, reaching diagonal workspaces", false);
+    addConfig(quietLibinputCfg, "plugin:hyprmosaic:quiet_libinput", "Only log libinput errors, not its per-event debug messages", false);
 
     beginListener = Event::bus()->m_events.gesture.swipe.begin.listen(
         [](IPointer::SSwipeBeginEvent e, Event::SCallbackInfo& info) {

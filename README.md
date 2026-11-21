@@ -96,6 +96,7 @@ hl.config({ plugin = { hyprmosaic = { fingers = 0 } } })
 |---|---|---|
 | `columns` | `3` | grid columns, 1–10 |
 | `rows` | `3` | grid rows, 1–10 |
+| `grids` | `1` | number of grids; grid g holds workspaces `10g+1` to `10g+columns×rows` (e.g. 1–9 and 11–19), swipes stay inside the current grid; more than one needs `columns × rows ≤ 9` |
 | `fingers` | `3` | fingers for grid swipes, `0` to disable them |
 | `wrap` | `false` | swiping past a grid edge wraps to the opposite edge, e.g. left from 1 goes to 3 |
 | `special_swipe` | `false` | a grid swipe slides an open special workspace out with the workspace and closes it |

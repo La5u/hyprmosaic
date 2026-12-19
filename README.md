@@ -4,7 +4,7 @@ hyprmosaic gives each Hyprland workspace its own wallpaper. By default, workspac
 
 ![hyprmosaic: per-workspace Arcane wallpapers sliding with a 3x3 grid swipe](assets/demo.webp)
 
-Each wallpaper slides with its workspace. Halfway through a swipe you can see both backgrounds. This works with grid swipes, Hyprland's built-in swipe gesture and keyboard shortcuts.
+Wallpapers slide with their workspaces during grid swipes, Hyprland’s built-in swipes and keyboard navigation.
 
 ## Install
 
@@ -29,7 +29,7 @@ exec-once = hyprpm reload -n
 
 ## Wallpapers
 
-Workspace `N` uses the image at `~/.local/state/hyprmosaic/N` (or `$XDG_STATE_HOME/hyprmosaic/N`). It can be the image itself or a symlink to one, and any workspace number works. PNG, JPEG, WebP, AVIF, JPEG XL, BMP and SVG are supported. Changes are picked up immediately.
+Copy or symlink an image to `~/.local/state/hyprmosaic/N` (or `$XDG_STATE_HOME/hyprmosaic/N`) for any workspace number `N`. Changes apply immediately. Supported formats include PNG, JPEG, WebP, AVIF, JPEG XL, BMP and SVG.
 
 ```sh
 ln -sf ~/Pictures/arcane.png ~/.local/state/hyprmosaic/5
@@ -39,7 +39,7 @@ Workspaces without an image show your normal wallpaper or `misc:background_color
 
 ### From a wallpaper picker
 
-Any picker that can run a command after you choose an image works. Link the image to the active workspace:
+Set your picker’s post-selection command to link the image to the active workspace.
 
 ```sh
 ln -sf "$IMAGE" ~/.local/state/hyprmosaic/$(hyprctl activeworkspace -j | jq .id)
@@ -52,7 +52,7 @@ backend = none
 post_command = ln -sf $wallpaper ~/.local/state/hyprmosaic/$(hyprctl activeworkspace -j | jq .id)
 ```
 
-With `backend = none`, Waypaper runs `post_command` without invoking a wallpaper backend. No separate wallpaper backend needs to be installed.
+With `backend = none`, Waypaper runs `post_command` without a wallpaper backend.
 
 ## Workspace layouts
 

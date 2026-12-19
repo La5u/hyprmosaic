@@ -1,6 +1,6 @@
 # hyprmosaic
 
-hyprmosaic gives each Hyprland workspace its own wallpaper. By default, workspaces 1–9 form a 3×3 grid you can swipe through horizontally and vertically.
+hyprmosaic gives each Hyprland workspace its own wallpaper.
 
 ![hyprmosaic: per-workspace Arcane wallpapers sliding with a 3x3 grid swipe](assets/demo.webp)
 

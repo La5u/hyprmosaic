@@ -9,7 +9,9 @@
 #include <cmath>
 #include <filesystem>
 #include <set>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <sys/inotify.h>
 #include <unistd.h>
@@ -466,6 +468,9 @@ struct GridWallpapers {
 APICALL EXPORT std::string PLUGIN_API_VERSION() { return HYPRLAND_API_VERSION; }
 
 APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
+    if (std::string_view{__hyprland_api_get_hash()} != __hyprland_api_get_client_hash())
+        throw std::runtime_error("hyprmosaic: Hyprland ABI changed. Rebuild the plugin against the running Hyprland version.");
+
     PHANDLE = handle;
     const auto addConfig = []<typename T>(SP<T>& value, auto&&... args) {
         value = makeShared<T>(std::forward<decltype(args)>(args)...);
@@ -524,5 +529,6 @@ APICALL EXPORT void PLUGIN_EXIT() {
     quietLibinputCfg.reset();
     columnsCfg.reset();
     rowsCfg.reset();
+    gridsCfg.reset();
     fingersCfg.reset();
 }

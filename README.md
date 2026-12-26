@@ -13,6 +13,8 @@ hyprpm add https://github.com/La5u/hyprmosaic
 hyprpm enable hyprmosaic
 ```
 
+After upgrading Hyprland or hyprgraphics, run `hyprpm update -f` to rebuild your plugins. If you install manually, rebuild against matching headers and replace the plugin file atomically. Overwriting a loaded `.so` in place can crash Hyprland.
+
 Load it at startup:
 
 ```lua

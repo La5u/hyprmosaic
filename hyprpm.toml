@@ -2,7 +2,7 @@
 name = "hyprmosaic"
 authors = ["La5u"]
 commit_pins = [
-    ["efb50993780079460b0cbed1363e2166a2de1d9f", "6581bede9a3223fb8ad8433fbfc717022045ed27"], # Hyprland 0.56.2
+    ["efb50993780079460b0cbed1363e2166a2de1d9f", "9ffbccad47e335276b9e43e66869294087078096"], # Hyprland 0.56.2
 ]
 
 [hyprmosaic]
